@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="S-1 Scope">
+<meta name="theme-color" content="#0d1013">
+<title>S-1 Scope</title>
+<meta name="claude:search" content="A phone-sized oscilloscope for a hardware synth plugged into an iPhone over USB-C. It shows the live waveform with time/div and scale steppers, an edge trigger you drag on the screen, afterglow, spectrum and XY views, and frequency, note and level readouts. It can also play the input out of the phone speaker. Dark scope screen with a green phosphor trace.">
+<meta name="description" content="A phone oscilloscope for a synth plugged in over USB-C: live waveform with time/div, volts/div, edge trigger, spectrum and XY views, measurements, and passthrough to the phone speaker.">
+<style>
+:root{color-scheme:dark;--bg:#0d1013;--panel:#161b20;--line:#262d34;--ink:#e8eef0;--mute:#8e9ba4;--ph:#57f2a6;--ph2:#ffb547;--acc:#ff6a3d;--scr:#06120e;--on:#123d2b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow-x:clip}
+header{display:flex;align-items:center;gap:10px;padding:10px 12px}
+h1{font-size:19px;margin:0;font-weight:750;letter-spacing:.01em}
+h1 span{color:var(--ph)}
+.pill{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--line);color:var(--mute);white-space:nowrap}
+.pill.on{background:var(--on);color:var(--ph)}
+.pill.warn{background:#46290f;color:var(--ph2)}
+.grow{flex:1}
+.app{display:grid;gap:12px;padding:0 10px 18px}
+.scope{position:relative;width:min(100%,calc((100dvh - 150px)*1.25));margin:0 auto;aspect-ratio:5/4;background:radial-gradient(ellipse at center,#0a1c16 0%,var(--scr) 75%);border-radius:10px;border:1px solid #1c2a24;overflow:hidden;touch-action:none;box-shadow:inset 0 0 40px rgba(0,0,0,.7),0 0 0 6px #111519}
+.scope canvas{position:absolute;inset:0;width:100%;height:100%}
+.ro{position:absolute;left:8px;right:8px;font:12px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;color:#9fc4b3;pointer-events:none;display:flex;flex-wrap:wrap;gap:2px 10px;text-shadow:0 1px 2px #000}
+.ro.top{top:6px}.ro.bot{bottom:6px}
+.ro b{color:var(--ph);font-weight:600}.ro .c2{color:var(--ph2)}.ro .w{color:var(--ph2)}.ro .r{color:#ff7a7a}
+.msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#a9cbbb;pointer-events:none;font-size:15px}
+.msg[hidden]{display:none}
+.tl{position:absolute;left:0;right:0;height:0;border-top:1px dashed var(--acc);opacity:0;transition:opacity .4s;pointer-events:none}
+.tl.show{opacity:.9}
+.ta{position:absolute;right:0;width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-right:9px solid var(--acc);transform:translateY(-6px);pointer-events:none}
+.tp{position:absolute;top:0;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:9px solid var(--acc);transform:translateX(-6px);pointer-events:none}
+.toast{position:absolute;left:50%;top:38px;transform:translateX(-50%);background:rgba(20,26,30,.92);border:1px solid var(--line);padding:6px 12px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+.quick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:active{filter:brightness(1.25)}
+button.on{background:var(--on);border-color:#1f6b49;color:var(--ph)}
+button.stop{background:#3d1416;border-color:#7a2a2f;color:#ff8f8f}
+button.hot{background:var(--acc);border-color:var(--acc);color:#1a0904;font-weight:700}
+:focus-visible{outline:2px solid var(--ph);outline-offset:2px}
+select{width:100%;font-size:16px;appearance:none;-webkit-appearance:none;padding-right:34px;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 12px) 50%;background-size:6px 6px;background-repeat:no-repeat}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+section h2{font-size:14px;margin:2px 0 4px;font-weight:650}
+.row{display:flex;align-items:center;gap:10px;margin:8px 0}
+.row[hidden]{display:none}
+.row>label,.row>.lb{flex:0 0 78px;color:var(--mute);font-size:14px}
+.seg{display:flex;flex:1;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;padding:0 4px;background:transparent;min-width:0;font-size:14px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--on);color:var(--ph)}
+.step{display:flex;flex:1;align-items:center;gap:6px}
+.step output{flex:1;text-align:center;font-variant-numeric:tabular-nums;font-weight:650}
+.step button{width:52px;padding:0;font-size:22px}
+input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--ph)}
+.row output{min-width:58px;text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px}
+.row .sm{min-height:36px;padding:0 10px;font-size:14px}
+.meas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
+.meas div{background:#0f1317;border-radius:8px;padding:6px 10px}
+.meas span{display:block;font-size:12px;color:var(--mute)}
+.meas b{font-variant-numeric:tabular-nums;font-size:17px;font-weight:600}
+.note{font-size:14px;color:var(--mute);margin:6px 0}
+.note.warn{color:var(--ph2)}
+.help ol{margin:6px 0;padding-left:20px;color:#c4ced3;font-size:14px}
+.help li{margin:4px 0}
+@media (orientation:landscape) and (min-width:640px){
+ header{padding:6px 12px}
+ .app{grid-template-columns:minmax(0,1fr) 340px;align-items:start}
+ .scope{width:min(100%,calc((100dvh - 128px)*1.25))}
+ .side{max-height:calc(100dvh - 64px);overflow:auto;-webkit-overflow-scrolling:touch}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <h1>S-1 <span>Scope</span></h1>
+ <span id="st" class="pill">Off</span>
+ <span class="grow"></span>
+ <button id="go" class="hot">Start audio</button>
+</header>
+<div class="app">
+ <div class="main">
+  <div class="scope" id="scope">
+   <canvas id="grid"></canvas><canvas id="tr"></canvas>
+   <div class="tl" id="tl"></div><div class="ta" id="ta"></div><div class="tp" id="tp"></div>
+   <div class="ro top" id="roTop"></div>
+   <div class="ro bot" id="roBot"></div>
+   <div class="toast" id="toast"></div>
+   <div class="msg" id="msg">Plug the S-1 into the iPhone by USB-C, then tap Start audio.</div>
+  </div>
+  <div class="quick">
+   <button id="run" class="on">Running</button>
+   <button id="single">Single</button>
+   <button id="auto">Autoset</button>
+   <button id="passQ">Speaker off</button>
+  </div>
+ </div>
+ <div class="side">
+  <section>
+   <h2>Source</h2>
+   <div class="row"><span class="lb">From</span><div class="seg" data-k="src"><button data-v="input">Audio input</button><button data-v="test">Test tone</button></div></div>
+   <div class="row" id="inRow"><label for="inSel">Input</label><select id="inSel"><option value="">Default input</option></select></div>
+   <div class="row tst"><span class="lb">Wave</span><div class="seg" data-k="testType"><button data-v="sawtooth">Saw</button><button data-v="square">Square</button><button data-v="triangle">Tri</button><button data-v="sine">Sine</button></div></div>
+   <div class="row tst"><label for="tf">Pitch</label><input type="range" id="tf" min="0" max="1" step="0.001"><output id="tfo"></output></div>
+   <p class="note" id="inInfo">The input list fills in after you allow microphone access.</p>
+  </section>
+  <section>
+   <h2>Speaker passthrough</h2>
+   <div class="row"><span class="lb">Play out</span><div class="seg" data-k="pass"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+   <div class="row"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step="0.01"><output id="volo"></output></div>
+   <div class="row" id="outRow" hidden><label for="outSel">Output</label><select id="outSel"></select></div>
+   <p class="note" id="outInfo"></p>
+   <p class="note" id="latInfo"></p>
+  </section>
+  <section>
+   <h2>Horizontal</h2>
+   <div class="row"><span class="lb">Time/div</span><div class="step"><button data-st="tdiv" data-d="-1" aria-label="Faster sweep">−</button><output id="tdivo"></output><button data-st="tdiv" data-d="1" aria-label="Slower sweep">+</button></div></div>
+   <div class="row"><label for="hpos">Trigger at</label><input type="range" id="hpos" min="0" max="0.9" step="0.01"><output id="hposo"></output></div>
+  </section>
+  <section>
+   <h2>Vertical</h2>
+   <div class="row"><span class="lb">Scale</span><div class="step"><button data-st="vdiv" data-d="-1" aria-label="More gain">−</button><output id="vdivo"></output><button data-st="vdiv" data-d="1" aria-label="Less gain">+</button></div></div>
+   <div class="row"><label for="voff">Position</label><input type="range" id="voff" min="-4" max="4" step="0.05"><button class="sm" id="voff0">Center</button></div>
+   <div class="row"><span class="lb">Channel</span><div class="seg" data-k="chan"><button data-v="L">L</button><button data-v="R">R</button><button data-v="dual">L + R</button><button data-v="mix">Mix</button></div></div>
+   <div class="row"><span class="lb">Coupling</span><div class="seg" data-k="coupling"><button data-v="DC">DC</button><button data-v="AC">AC</button></div></div>
+   <p class="note">Scale is in full scale (FS) per division: 1.0 is the loudest the input can carry.</p>
+  </section>
+  <section>
+   <h2>Trigger</h2>
+   <div class="row"><span class="lb">Mode</span><div class="seg" data-k="tmode"><button data-v="auto">Auto</button><button data-v="normal">Normal</button></div></div>
+   <div class="row"><span class="lb">Edge</span><div class="seg" data-k="edge"><button data-v="rise">Rising</button><button data-v="fall">Falling</button></div></div>
+   <div class="row"><span class="lb">Source</span><div class="seg" data-k="tsrc"><button data-v="L">L</button><button data-v="R">R</button></div></div>
+   <div class="row"><label for="tlev">Level</label><input type="range" id="tlev" min="-1" max="1" step="0.005"><button class="sm" id="t50">50%</button></div>
+   <p class="note">You can also drag up and down on the screen to set the level.</p>
+  </section>
+  <section>
+   <h2>Display</h2>
+   <div class="row"><span class="lb">View</span><div class="seg" data-k="view"><button data-v="scope">Scope</button><button data-v="spec">Spectrum</button><button data-v="xy">XY</button></div></div>
+   <div class="row"><span class="lb">Afterglow</span><div class="seg" data-k="persist"><button data-v="off">Off</button><button data-v="short">Short</button><button data-v="long">Long</button><button data-v="hold">Hold</button></div></div>
+   <div class="row"><span class="lb">Trace</span><div class="seg" data-k="draw"><button data-v="lines">Lines</button><button data-v="dots">Dots</button></div></div>
+   <p class="note">XY plots L against R, so it needs a stereo input.</p>
+  </section>
+  <section>
+   <h2>Measurements</h2>
+   <div class="meas" id="meas"></div>
+  </section>
+  <section class="help">
+   <h2>Hooking up the S-1</h2>
+   <ol>
+    <li>Turn the S-1 on in battery-only mode (hold C/EXIT while powering on), so the iPhone doesn't try to charge it.</li>
+    <li>Connect with a USB-C cable that carries data, with no hub between them.</li>
+    <li>Tap Start audio, allow microphone access, then choose the S-1 under Input.</li>
+    <li>Turn on Speaker passthrough and raise the volume slowly.</li>
+    <li>If the sound comes out of the S-1 instead of the iPhone, iOS has routed output to the USB device. Try the output picker above or the AirPlay picker in Control Center.</li>
+    <li>If you hear an echo or a howl, turn passthrough off: the sound is looping back into the S-1.</li>
+   </ol>
+   <p class="note">Tip: Share › Add to Home Screen opens this full screen. The screen stays awake while audio runs.</p>
+  </section>
+ </div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const TDIV=[5e-5,1e-4,2e-4,5e-4,1e-3,2e-3,5e-3,1e-2,2e-2,5e-2];
+const VDIV=[0.02,0.05,0.1,0.25,0.5,1];
+const C1='#57f2a6',C2='#ffb547';
+const NOTES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const DEF={tdiv:5,vdiv:3,hpos:0.2,voff:0,chan:'L',coupling:'DC',tmode:'auto',edge:'rise',tsrc:'L',tlevel:0,view:'scope',persist:'off',draw:'lines',pass:'0',vol:0.5,src:'input',testType:'sawtooth',testX:0.35,inId:'',outId:''};
+let S={...DEF};
+try{Object.assign(S,JSON.parse(localStorage.getItem('s1scope')||'{}'))}catch(e){}
+S.tdiv=Math.min(TDIV.length-1,Math.max(0,S.tdiv|0));S.vdiv=Math.min(VDIV.length-1,Math.max(0,S.vdiv|0));S.pass='0';
+const save=()=>{try{localStorage.setItem('s1scope',JSON.stringify(S))}catch(e){}};
+
+let ac=null,bus,split,anL,anR,anF,sink,passG,msd=null,sinkEl=null,stream=null,srcN=null,test=null,wake=null;
+let N=32768,bL,bR,bM,fb,dataReady=false;
+let running=true,single=false,frame=null,stat='',freqInfo=null,specPeak=null,tbStats=null,lastRO=0,levelShowUntil=0;
+
+const scope=$('scope'),gc=$('grid'),tc=$('tr'),g=gc.getContext('2d'),t=tc.getContext('2d');
+let W=0,H=0,dpr=1;
+
+/* ---------- formatting ---------- */
+const fmtT=s=>s<1e-3?Math.round(s*1e6)+' µs':(s<1?+(s*1e3).toPrecision(3)+' ms':s.toFixed(2)+' s');
+const fmtF=f=>f>=1000?(f/1000).toFixed(f>=10000?2:3)+' kHz':f.toFixed(f>=100?1:2)+' Hz';
+function noteOf(f){const n=69+12*Math.log2(f/440),r=Math.round(n),c=Math.round((n-r)*100);return NOTES[(r%12+12)%12]+(Math.floor(r/12)-1)+' '+(c>=0?'+':'')+c+'¢'}
+function toast(s){const e=$('toast');e.textContent=s;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2200)}
+function msg(s){const e=$('msg');if(s){e.textContent=s;e.hidden=false}else e.hidden=true}
+
+/* ---------- canvas ---------- */
+function resize(){dpr=Math.min(3,window.devicePixelRatio||1);W=Math.round(scope.clientWidth*dpr);H=Math.round(scope.clientHeight*dpr);for(const c of[gc,tc]){c.width=W;c.height=H}drawGrid();placeMarks()}
+const ro=new ResizeObserver(resize);ro.observe(scope);
+
+function drawGrid(){
+ g.clearRect(0,0,W,H);
+ g.lineWidth=Math.max(1,dpr*0.75);
+ if(S.view==='spec'){
+  const sr=ac?ac.sampleRate:48000,fmax=sr/2,lx=f=>W*Math.log(f/20)/Math.log(fmax/20);
+  g.font=`${11*dpr}px ui-monospace,Menlo,monospace`;g.fillStyle='rgba(160,210,190,.55)';
+  for(const f of[50,100,200,500,1000,2000,5000,10000,20000]){if(f>fmax)break;const x=Math.round(lx(f))+.5;g.strokeStyle='rgba(120,210,170,.14)';g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();g.fillText(f>=1000?f/1000+'k':f,x+3*dpr,H-22*dpr)}
+  for(let d=0;d<=120;d+=20){const y=Math.round(H*d/120)+.5;g.strokeStyle='rgba(120,210,170,.14)';g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();if(d&&d<120)g.fillText('-'+d+' dB',4*dpr,y-3*dpr)}
+  return;
+ }
+ const dx=W/10,dy=H/8;
+ g.strokeStyle='rgba(120,210,170,.15)';g.beginPath();
+ for(let i=1;i<10;i++){const x=Math.round(i*dx)+.5;g.moveTo(x,0);g.lineTo(x,H)}
+ for(let j=1;j<8;j++){const y=Math.round(j*dy)+.5;g.moveTo(0,y);g.lineTo(W,y)}
+ g.stroke();
+ g.strokeStyle='rgba(140,230,190,.32)';g.beginPath();
+ const cx=Math.round(W/2)+.5,cy=Math.round(H/2)+.5,tk=4*dpr;
+ g.moveTo(cx,0);g.lineTo(cx,H);g.moveTo(0,cy);g.lineTo(W,cy);
+ for(let i=0;i<50;i++){const x=Math.round(i*dx/5)+.5;g.moveTo(x,cy-tk);g.lineTo(x,cy+tk)}
+ for(let j=0;j<40;j++){const y=Math.round(j*dy/5)+.5;g.moveTo(cx-tk,y);g.lineTo(cx+tk,y)}
+ g.stroke();
+}
+function clearTr(){t.clearRect(0,0,W,H)}
+function fade(){
+ const a={off:1,short:.32,long:.08,hold:0}[S.persist];
+ if(a>=1){t.clearRect(0,0,W,H);return}
+ if(a>0){t.globalCompositeOperation='destination-out';t.fillStyle=`rgba(0,0,0,${a})`;t.fillRect(0,0,W,H);t.globalCompositeOperation='source-over'}
+}
+
+/* ---------- signal math ---------- */
+function stats(b,a=0,z=b.length){let mx=-1e9,mn=1e9,s=0,s2=0;for(let i=a;i<z;i++){const v=b[i];if(v>mx)mx=v;if(v<mn)mn=v;s+=v;s2+=v*v}const n=Math.max(1,z-a),m=s/n;return{mx,mn,m,ac:Math.sqrt(Math.max(0,s2/n-m*m)),rms:Math.sqrt(s2/n)}}
+function freqOf(b,st,sr){
+ const pp=st.mx-st.mn;if(pp<0.003)return null;
+ const h=pp*0.15,m=st.m;let armed=false,first=-1,last=-1,cnt=0;
+ for(let i=1;i<b.length;i++){const v=b[i];if(v<m-h)armed=true;else if(armed&&v>=m){const p=b[i-1],x=i-1+(m-p)/(v-p||1);if(first<0)first=x;else{last=x;cnt++}armed=false}}
+ if(cnt<1)return null;
+ const per=(last-first)/cnt,f0=Math.ceil(first),l0=Math.floor(last);let hi=0;
+ for(let i=f0;i<=l0;i++)if(b[i]>m)hi++;
+ return{f:sr/per,duty:hi/(l0-f0+1)};
+}
+function findTrig(b,lo,hi,lvl,rise,hy){
+ let armed=false,tr=-1;
+ for(let i=lo;i<=hi;i++){const v=b[i];
+  if(rise){if(v<lvl-hy)armed=true;else if(armed&&v>=lvl){const p=b[i-1];tr=i-1+(lvl-p)/(v-p||1);armed=false}}
+  else{if(v>lvl+hy)armed=true;else if(armed&&v<=lvl){const p=b[i-1];tr=i-1+(p-lvl)/(p-v||1);armed=false}}
+ }
+ return tr;
+}
+
+/* ---------- audio ---------- */
+async function getStream(id){
+ if(!window.isSecureContext)throw new Error('Audio input only works when this page is opened over https.');
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('This browser can’t capture audio.');
+ const base={echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:{ideal:2}};
+ if(stream){stream.getTracks().forEach(k=>k.stop());stream=null}
+ try{return await navigator.mediaDevices.getUserMedia({audio:id?{...base,deviceId:{exact:id}}:base})}
+ catch(e){if(id&&(e.name==='OverconstrainedError'||e.name==='NotFoundError')){S.inId='';save();return await navigator.mediaDevices.getUserMedia({audio:base})}throw e}
+}
+function errText(e){
+ if(e&&e.name==='NotAllowedError'&&window.self!==window.top)return 'This embedded preview can’t use the microphone. Open the hosted copy of this page to use the USB-C input, or switch Source to Test tone.';
+ if(e&&e.name==='NotAllowedError')return 'Microphone access was blocked. Allow it for this site in Safari (aA › Website Settings › Microphone), then tap Start audio.';
+ if(e&&e.name==='NotFoundError')return 'No audio input was found. Check the USB-C cable and that the S-1 is on.';
+ return (e&&e.message)||'Audio input failed to start.';
+}
+function buildGraph(){
+ const AC=window.AudioContext||window.webkitAudioContext;
+ ac=new AC({latencyHint:'interactive'});
+ bus=ac.createGain();bus.channelCount=2;bus.channelCountMode='explicit';bus.channelInterpretation='speakers';
+ split=ac.createChannelSplitter(2);bus.connect(split);
+ const mk=n=>{const a=ac.createAnalyser();a.fftSize=n;a.smoothingTimeConstant=0;return a};
+ anL=mk(32768);anR=mk(32768);anF=mk(8192);anF.smoothingTimeConstant=0.55;anF.minDecibels=-120;anF.maxDecibels=0;
+ split.connect(anL,0);split.connect(anR,1);bus.connect(anF);
+ sink=ac.createGain();sink.gain.value=0;anL.connect(sink);anR.connect(sink);anF.connect(sink);sink.connect(ac.destination);
+ passG=ac.createGain();passG.gain.value=0;bus.connect(passG);passG.connect(ac.destination);
+ N=anL.fftSize;bL=new Float32Array(N);bR=new Float32Array(N);bM=new Float32Array(N);fb=new Float32Array(anF.frequencyBinCount);
+ ac.onstatechange=updStatus;
+}
+async function start(){
+ msg('Starting…');
+ let st=null;
+ if(S.src==='input'){try{st=await getStream(S.inId)}catch(e){msg(errText(e));return}}
+ try{buildGraph()}catch(e){msg('This browser has no Web Audio support.');return}
+ try{await ac.resume()}catch(e){}
+ if(st){stream=st;hookInput()}else await setSource();
+ await routeOut();applyPass();await listDevices();keepAwake();
+ frame=null;dataReady=false;msg('');updStatus();drawGrid();
+}
+function stopAll(){
+ if(stream){stream.getTracks().forEach(k=>k.stop());stream=null}
+ if(sinkEl){try{sinkEl.pause()}catch(e){}sinkEl=null;msd=null}
+ if(ac){try{ac.close()}catch(e){}}ac=null;test=null;srcN=null;frame=null;
+ if(wake){try{wake.release()}catch(e){}wake=null}
+ clearTr();updStatus();msg('Audio stopped. Tap Start audio to run again.');
+}
+function unhookSource(){
+ if(srcN){try{srcN.disconnect()}catch(e){}srcN=null}
+ if(test){try{test.o1.stop();test.o2.stop();test.g.disconnect()}catch(e){}test=null}
+}
+function hookInput(){
+ unhookSource();
+ srcN=ac.createMediaStreamSource(stream);srcN.connect(bus);
+ const tk=stream.getAudioTracks()[0];
+ if(tk){
+  const s=tk.getSettings?tk.getSettings():{};
+  const ch=s.channelCount?s.channelCount+' ch':'';const sr=s.sampleRate?(s.sampleRate/1000)+' kHz':'';
+  const proc=s.echoCancellation||s.noiseSuppression||s.autoGainControl;
+  $('inInfo').className='note'+(proc?' warn':'');
+  $('inInfo').textContent='Using '+(tk.label||'input')+([ch,sr].filter(Boolean).length?' ('+[ch,sr].filter(Boolean).join(', ')+')':'')+'. '+(proc?'The browser kept some voice processing on, so the waveform may be altered.':'Voice processing is off.')+(s.channelCount===1?' Mono input: L and R show the same signal.':'');
+  tk.onended=()=>{toast('Input disconnected');$('inInfo').textContent='The input was disconnected. Reconnect the S-1 and pick it again.';listDevices()};
+ }
+}
+async function setSource(reopen){
+ if(!ac)return;
+ if(S.src==='input'){
+  if(reopen||!stream||stream.getAudioTracks().every(k=>k.readyState==='ended')){
+   try{stream=await getStream(S.inId)}catch(e){toast('Input failed');$('inInfo').textContent=errText(e);return}
+  }
+  hookInput();await listDevices();
+ }else{
+  unhookSource();
+  const m=ac.createChannelMerger(2),gn=ac.createGain();gn.gain.value=0.6;
+  const o1=ac.createOscillator(),o2=ac.createOscillator();o1.type=S.testType;o2.type='sine';
+  o1.connect(m,0,0);o2.connect(m,0,1);m.connect(gn);gn.connect(bus);o1.start();o2.start();
+  test={o1,o2,g:gn};setTestFreq();
+  $('inInfo').className='note';$('inInfo').textContent='Test tone: the chosen wave on L, a sine at 1.5× the pitch on R.';
+ }
+ updStatus();
+}
+const testHz=()=>20*Math.pow(100,S.testX);
+function setTestFreq(){const f=testHz();$('tfo').textContent=fmtF(f);if(test&&ac){test.o1.frequency.setTargetAtTime(f,ac.currentTime,0.01);test.o2.frequency.setTargetAtTime(f*1.5,ac.currentTime,0.01)}}
+async function listDevices(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices)return;
+ let ds=[];try{ds=await navigator.mediaDevices.enumerateDevices()}catch(e){return}
+ const ins=ds.filter(d=>d.kind==='audioinput'),outs=ds.filter(d=>d.kind==='audiooutput'&&d.deviceId&&d.deviceId!=='default');
+ const cur=stream&&stream.getAudioTracks()[0]&&stream.getAudioTracks()[0].getSettings?stream.getAudioTracks()[0].getSettings().deviceId:'';
+ const sel=$('inSel');sel.textContent='';
+ const opt=(v,l)=>{const o=document.createElement('option');o.value=v;o.textContent=l;return o};
+ sel.append(opt('','Default input'));
+ ins.forEach((d,i)=>{if(d.deviceId&&d.deviceId!=='default')sel.append(opt(d.deviceId,d.label||'Input '+(i+1)))});
+ sel.value=S.inId&&[...sel.options].some(o=>o.value===S.inId)?S.inId:(cur&&[...sel.options].some(o=>o.value===cur)?cur:'');
+ const can=('setSinkId' in (window.AudioContext||function(){}).prototype)||('setSinkId' in HTMLMediaElement.prototype);
+ const os=$('outSel');os.textContent='';os.append(opt('','System default'));
+ outs.forEach((d,i)=>os.append(opt(d.deviceId,d.label||'Output '+(i+1))));
+ os.value=[...os.options].some(o=>o.value===S.outId)?S.outId:'';
+ $('outRow').hidden=!(can&&outs.length);
+ $('outInfo').textContent=!can?'This browser can’t pick an output from a web page, so iOS decides where passthrough plays.':(outs.length?'':'The browser lists no separate outputs, so iOS decides where passthrough plays.');
+}
+async function routeOut(){
+ if(!ac)return;
+ try{passG.disconnect()}catch(e){}
+ const id=S.outId;
+ if(sinkEl){try{sinkEl.pause()}catch(e){}}
+ try{
+  if(id&&ac.setSinkId){passG.connect(ac.destination);await ac.setSinkId(id);return}
+  if(id&&'setSinkId' in HTMLMediaElement.prototype){
+   if(!msd){msd=ac.createMediaStreamDestination();sinkEl=new Audio();sinkEl.playsInline=true;sinkEl.srcObject=msd.stream}
+   passG.connect(msd);await sinkEl.setSinkId(id);await sinkEl.play();return;
+  }
+  if(ac.setSinkId&&ac.sinkId){try{await ac.setSinkId('')}catch(e){}}
+  passG.connect(ac.destination);
+ }catch(e){
+  try{passG.disconnect()}catch(_){}passG.connect(ac.destination);
+  toast('Couldn’t switch output');$('outInfo').textContent='The browser refused that output ('+(e&&e.name||'error')+'), so passthrough uses the system default.';
+ }
+}
+function applyPass(){
+ $('volo').textContent=Math.round(S.vol*100)+'%';
+ const on=S.pass==='1';$('passQ').textContent=on?'Speaker on':'Speaker off';$('passQ').className=on?'on':'';
+ if(ac){passG.gain.setTargetAtTime(on?S.vol*S.vol:0,ac.currentTime,0.02);showLatency()}
+}
+function showLatency(){
+ if(!ac)return;const ms=((ac.baseLatency||0)+(ac.outputLatency||0))*1000;
+ $('latInfo').textContent='Sample rate '+(ac.sampleRate/1000)+' kHz. Output latency reported: '+(ms?ms.toFixed(1)+' ms':'not reported')+'. Input latency adds to this and isn’t reported.';
+}
+async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible'&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){}}
+function updStatus(){
+ const p=$('st'),go=$('go');
+ if(!ac){p.textContent='Off';p.className='pill';go.textContent='Start audio';go.className='hot';return}
+ if(ac.state!=='running'){p.textContent='Paused';p.className='pill warn';go.textContent='Resume';go.className='hot';msg('Audio is paused. Tap Resume.');return}
+ msg('');p.textContent=S.src==='test'?'Test tone':'Live';p.className='pill on';go.textContent='Stop audio';go.className='';
+}
+
+/* ---------- main loop ---------- */
+function grab(){anL.getFloatTimeDomainData(bL);anR.getFloatTimeDomainData(bR);dataReady=true}
+function chanBufs(){if(S.chan==='mix'){for(let i=0;i<N;i++)bM[i]=(bL[i]+bR[i])*0.5;return[bM]}if(S.chan==='R')return[bR];if(S.chan==='dual')return[bL,bR];return[bL]}
+function chanCols(){return S.chan==='R'?[C2]:S.chan==='dual'?[C1,C2]:[C1]}
+function trigBuf(){return S.chan==='mix'?bM:(S.tsrc==='R'?bR:bL)}
+
+function doScope(){
+ const bufs=chanBufs(),tb=trigBuf(),sr=ac.sampleRate,vd=VDIV[S.vdiv];
+ tbStats=stats(tb);
+ if(running)freqInfo=freqOf(tb,tbStats,sr);
+ const win=TDIV[S.tdiv]*10*sr,pre=S.hpos*win;
+ const mT=S.coupling==='AC'?tbStats.m:0,lvl=S.tlevel+mT;
+ const lo=Math.max(1,Math.ceil(pre)),hi=Math.floor(N-(win-pre))-2;
+ const tr=hi>lo?findTrig(tb,lo,hi,lvl,S.edge==='rise',vd*0.1):-1;
+ let st=-1;
+ if(tr>=0){st=tr-pre;stat='trig'}
+ else if(S.tmode==='auto'&&!single){st=N-win-2;stat='auto'}
+ else stat='wait';
+ if(st>=0){
+  const i0=Math.floor(st),len=Math.min(N-i0,Math.ceil(win)+3);
+  frame={data:bufs.map(b=>b.slice(i0,i0+len)),frac:st-i0,win,means:bufs.map(b=>b===tb?tbStats.m:stats(b).m),cols:chanCols()};
+  if(single&&tr>=0){single=false;running=false;syncRun()}
+ }
+ if(!running)stat='stop';
+ if(single)stat='armed';
+ fade();
+ if(!frame)return;
+ const dv=H/8,lw=Math.max(1,1.6*dpr);
+ frame.data.forEach((d,k)=>{
+  const m=S.coupling==='AC'?frame.means[k]:0,col=frame.cols[k];
+  const Y=v=>H/2-((v-m)/vd+S.voff)*dv;
+  const spp=frame.win/W;
+  t.fillStyle=col;t.strokeStyle=col;
+  if(spp>1.5){
+   for(let px=0;px<W;px++){
+    const a=Math.floor(frame.frac+px*spp),b=Math.min(d.length-1,Math.ceil(frame.frac+(px+1)*spp));
+    let mx=-1e9,mn=1e9;for(let i=a;i<=b;i++){const v=d[i];if(v>mx)mx=v;if(v<mn)mn=v}
+    if(mx<mn)continue;const y1=Y(mx),y2=Y(mn);t.fillRect(px,y1-lw/2,1,Math.max(lw,y2-y1+lw))
+   }
+  }else if(S.draw==='dots'){
+   const s=Math.max(2,2.4*dpr);
+   for(let i=0;i<d.length;i++){const x=(i-frame.frac)/frame.win*W;if(x<-2)continue;if(x>W+2)break;t.fillRect(x-s/2,Y(d[i])-s/2,s,s)}
+  }else{
+   t.beginPath();let f=true;
+   for(let i=0;i<d.length;i++){const x=(i-frame.frac)/frame.win*W;const y=Y(d[i]);if(f){t.moveTo(x,y);f=false}else t.lineTo(x,y);if(x>W)break}
+   t.globalAlpha=.18;t.lineWidth=lw*4;t.stroke();t.globalAlpha=1;t.lineWidth=lw;t.stroke();
+  }
+ });
+}
+function doXY(){
+ const sr=ac.sampleRate,vd=VDIV[S.vdiv],win=Math.min(N-1,Math.round(TDIV[S.tdiv]*10*sr)),a=N-win;
+ tbStats=stats(trigBuf());if(running)freqInfo=freqOf(trigBuf(),tbStats,sr);
+ const mL=S.coupling==='AC'?stats(bL).m:0,mR=S.coupling==='AC'?stats(bR).m:0,dv=H/8;
+ stat=running?'xy':'stop';
+ fade();
+ t.strokeStyle=C1;t.lineWidth=Math.max(1,1.2*dpr);t.globalAlpha=.85;t.beginPath();
+ for(let i=a;i<N;i++){const x=W/2+((bL[i]-mL)/vd)*dv,y=H/2-((bR[i]-mR)/vd+S.voff)*dv;if(i===a)t.moveTo(x,y);else t.lineTo(x,y)}
+ t.stroke();t.globalAlpha=1;
+}
+function doSpec(){
+ if(running)anF.getFloatFrequencyData(fb);
+ tbStats=stats(trigBuf());if(running)freqInfo=freqOf(trigBuf(),tbStats,ac.sampleRate);
+ stat=running?'spec':'stop';
+ t.clearRect(0,0,W,H);
+ const sr=ac.sampleRate,nb=fb.length,bw=sr/2/nb,lr=Math.log(sr/2/20);
+ const yd=db=>H*Math.min(1,Math.max(0,-db/120));
+ t.beginPath();t.moveTo(0,H);
+ let pk=-1,pv=-1e9;
+ for(let i=1;i<nb;i++){if(i*bw>=20&&fb[i]>pv){pv=fb[i];pk=i}}
+ let prevX=-1,colMax=-1e9;
+ for(let i=1;i<nb;i++){
+  const f=i*bw;if(f<20)continue;
+  const x=Math.floor(W*Math.log(f/20)/lr);
+  if(x!==prevX&&prevX>=0){t.lineTo(prevX,yd(colMax));colMax=-1e9}
+  prevX=x;if(fb[i]>colMax)colMax=fb[i];
+ }
+ if(prevX>=0)t.lineTo(prevX,yd(colMax));
+ t.lineTo(W,H);t.closePath();
+ t.fillStyle='rgba(87,242,166,.14)';t.fill();t.strokeStyle=C1;t.lineWidth=Math.max(1,1.3*dpr);t.stroke();
+ if(pk>0&&pv>-100){
+  const a=fb[pk-1],b=fb[pk],c=fb[pk+1]??b,den=a-2*b+c,off=den?0.5*(a-c)/den:0,f=(pk+off)*bw;
+  specPeak={f,db:pv};const x=W*Math.log(f/20)/lr;t.fillStyle=C2;t.beginPath();t.moveTo(x,yd(pv)-10*dpr);t.lineTo(x-5*dpr,yd(pv)-18*dpr);t.lineTo(x+5*dpr,yd(pv)-18*dpr);t.fill();
+ }else specPeak=null;
+}
+function loop(){
+ requestAnimationFrame(loop);
+ if(!ac||ac.state!=='running'&&!dataReady)return;
+ if(running&&ac.state==='running')grab();
+ if(!dataReady)return;
+ if(S.view==='spec')doSpec();else if(S.view==='xy')doXY();else doScope();
+ const now=performance.now();if(now-lastRO>120){lastRO=now;readouts()}
+}
+requestAnimationFrame(loop);
+
+/* ---------- readouts ---------- */
+function placeMarks(){
+ const sc=S.view==='scope';
+ const yPct=50-((S.tlevel/VDIV[S.vdiv]+S.voff)*12.5);
+ const vis=sc&&yPct>=0&&yPct<=100;
+ $('ta').style.display=vis?'':'none';$('tl').style.display=vis?'':'none';$('tp').style.display=sc?'':'none';
+ $('ta').style.top=$('tl').style.top=yPct+'%';$('tp').style.left=(S.hpos*100)+'%';
+ $('tl').classList.toggle('show',performance.now()<levelShowUntil);
+}
+function readouts(){
+ placeMarks();
+ const top=$('roTop'),bot=$('roBot');
+ const chl={L:'<b>CH L</b>',R:'<b class="c2">CH R</b>',dual:'<b>L</b> <b class="c2">R</b>',mix:'<b>L+R mix</b>'}[S.chan];
+ const stc={trig:'<b>Trig’d</b>',auto:'<span class="w">Auto</span>',wait:'<span class="w">Waiting</span>',stop:'<span class="r">Stopped</span>',armed:'<span class="w">Armed</span>',xy:'<b>XY</b>',spec:'<b>FFT</b>'}[stat]||'';
+ if(S.view==='spec'){
+  top.innerHTML=`<span>Spectrum 20 Hz to ${fmtF(ac.sampleRate/2)}</span><span>${stc}</span>`;
+  bot.innerHTML=specPeak?`<span>Peak <b>${fmtF(specPeak.f)}</b></span><span>${noteOf(specPeak.f)}</span><span>${specPeak.db.toFixed(1)} dBFS</span>`:'<span>No clear peak</span>';
+ }else{
+  top.innerHTML=`<span>${S.view==='xy'?'XY':chl}</span><span>${VDIV[S.vdiv]} FS/div</span><span>${fmtT(TDIV[S.tdiv])}/div</span>${S.view==='scope'?`<span>T ${S.edge==='rise'?'↑':'↓'} ${S.chan==='mix'?'Mix':S.tsrc} ${S.tlevel.toFixed(2)}</span>`:''}<span>${stc}</span>`;
+  bot.innerHTML=freqInfo?`<span>f <b>${fmtF(freqInfo.f)}</b></span><span>${noteOf(freqInfo.f)}</span>${tbStats?`<span>Vpp ${(tbStats.mx-tbStats.mn).toFixed(3)}</span>`:''}`:(tbStats&&tbStats.mx-tbStats.mn<0.003?'<span>No signal</span>':'<span>—</span>');
+ }
+ measure();
+}
+function measure(){
+ let st=null;
+ if(S.view==='scope'&&frame){const d=frame.data[0],a=Math.max(0,Math.floor(frame.frac)),z=Math.min(d.length,Math.ceil(frame.frac+frame.win));st=stats(d,a,z)}
+ else st=tbStats;
+ const f=freqInfo,pk=st?Math.max(Math.abs(st.mx),Math.abs(st.mn)):0;
+ const rows=[
+  ['Frequency',f?fmtF(f.f):'—'],['Note',f?noteOf(f.f):'—'],
+  ['Period',f?fmtT(1/f.f):'—'],['Duty',f?Math.round(f.duty*100)+'%':'—'],
+  ['Vpp',st?(st.mx-st.mn).toFixed(3)+' FS':'—'],['RMS (AC)',st?st.ac.toFixed(3)+' FS':'—'],
+  ['Peak',st&&pk>0?(20*Math.log10(pk)).toFixed(1)+' dBFS':'—'],['Mean (DC)',st?st.m.toFixed(3)+' FS':'—'],
+  ['Max',st?st.mx.toFixed(3):'—'],['Min',st?st.mn.toFixed(3):'—']
+ ];
+ $('meas').innerHTML=rows.map(r=>`<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+}
+
+/* ---------- controls ---------- */
+function syncUI(){
+ document.querySelectorAll('.seg').forEach(s=>{const k=s.dataset.k;s.querySelectorAll('button').forEach(b=>b.classList.toggle('on',String(S[k])===b.dataset.v))});
+ $('tdivo').textContent=fmtT(TDIV[S.tdiv]);$('vdivo').textContent=VDIV[S.vdiv]+' FS';
+ $('hpos').value=S.hpos;$('hposo').textContent=Math.round(S.hpos*100)+'%';
+ $('voff').value=S.voff;$('tlev').value=S.tlevel;$('vol').value=S.vol;$('tf').value=S.testX;
+ document.querySelectorAll('.tst').forEach(e=>e.hidden=S.src!=='test');$('inRow').hidden=S.src!=='input';
+ setTestFreq();applyPass();syncRun();placeMarks();
+}
+function syncRun(){const r=$('run');r.textContent=running?'Running':'Stopped';r.className=running?'on':'stop';$('single').className=single?'on':''}
+function set(k,v){
+ S[k]=v;save();syncUI();
+ if(k==='src'){setSource()}
+ else if(k==='testType'){if(test)test.o1.type=v}
+ else if(k==='view'){drawGrid();clearTr()}
+ else if(k==='persist'||k==='chan'||k==='coupling'||k==='draw')clearTr();
+ if(k==='pass'&&v==='1'&&!ac)toast('Tap Start audio first');
+}
+document.querySelectorAll('.seg').forEach(s=>s.addEventListener('click',e=>{const b=e.target.closest('button');if(b)set(s.dataset.k,b.dataset.v)}));
+document.querySelectorAll('[data-st]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.st,L=k==='tdiv'?TDIV:VDIV;S[k]=Math.min(L.length-1,Math.max(0,S[k]+(+b.dataset.d)));save();syncUI();if(S.persist!=='off')clearTr()}));
+$('hpos').addEventListener('input',e=>{S.hpos=+e.target.value;save();syncUI()});
+$('voff').addEventListener('input',e=>{S.voff=+e.target.value;save();placeMarks()});
+$('voff0').addEventListener('click',()=>{S.voff=0;save();syncUI()});
+$('tlev').addEventListener('input',e=>{S.tlevel=+e.target.value;levelShowUntil=performance.now()+1500;save();placeMarks()});
+$('t50').addEventListener('click',()=>{if(!tbStats)return;S.tlevel=S.coupling==='AC'?0:+((tbStats.mx+tbStats.mn)/2).toFixed(3);levelShowUntil=performance.now()+1500;save();syncUI()});
+$('vol').addEventListener('input',e=>{S.vol=+e.target.value;save();applyPass()});
+$('tf').addEventListener('input',e=>{S.testX=+e.target.value;save();setTestFreq()});
+$('inSel').addEventListener('change',e=>{S.inId=e.target.value;save();if(ac&&S.src==='input')setSource(true)});
+$('outSel').addEventListener('change',e=>{S.outId=e.target.value;save();routeOut()});
+$('passQ').addEventListener('click',()=>set('pass',S.pass==='1'?'0':'1'));
+$('run').addEventListener('click',()=>{running=!running;single=false;syncRun()});
+$('single').addEventListener('click',()=>{single=true;running=true;frame=null;clearTr();if(S.view!=='scope')set('view','scope');syncRun()});
+$('auto').addEventListener('click',()=>{
+ if(!ac||!tbStats){toast('Start audio first');return}
+ const pp=tbStats.mx-tbStats.mn;if(pp<0.003){toast('No signal found');return}
+ if(freqInfo){let i=TDIV.findIndex(v=>v*10>=2/freqInfo.f);S.tdiv=i<0?TDIV.length-1:i}
+ let j=VDIV.findIndex(v=>v*8>=pp*1.15);S.vdiv=j<0?VDIV.length-1:j;
+ const mid=(tbStats.mx+tbStats.mn)/2;
+ if(S.coupling==='AC'){S.tlevel=0;S.voff=0}else{S.tlevel=+mid.toFixed(3);S.voff=+(-mid/VDIV[S.vdiv]).toFixed(2)}
+ S.tmode='auto';S.view='scope';running=true;single=false;S.hpos=0.2;save();drawGrid();clearTr();syncUI();toast('Autoset done');
+});
+$('go').addEventListener('click',async()=>{
+ if(!ac){await start();return}
+ if(ac.state!=='running'){try{await ac.resume()}catch(e){}keepAwake();updStatus();return}
+ stopAll();
+});
+
+/* drag on the screen to set the trigger level */
+let drag=null;
+scope.addEventListener('pointerdown',e=>{if(S.view!=='scope')return;drag={id:e.pointerId};scope.setPointerCapture(e.pointerId);dragTo(e)});
+scope.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id)dragTo(e)});
+const endDrag=()=>{drag=null};scope.addEventListener('pointerup',endDrag);scope.addEventListener('pointercancel',endDrag);
+function dragTo(e){
+ const r=scope.getBoundingClientRect(),y=e.clientY-r.top,dv=r.height/8;
+ let lv=((r.height/2-y)/dv-S.voff)*VDIV[S.vdiv];lv=Math.max(-1,Math.min(1,lv));
+ S.tlevel=+lv.toFixed(3);levelShowUntil=performance.now()+1500;$('tlev').value=S.tlevel;save();placeMarks();
+}
+
+if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',()=>{if(ac)listDevices()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ac){keepAwake();updStatus()}});
+if(!window.isSecureContext)msg('Open this page over https so it can use the iPhone’s audio input. The test tone works anywhere.');
+syncUI();measure();
+}
+</script>
+</body>
+</html>
